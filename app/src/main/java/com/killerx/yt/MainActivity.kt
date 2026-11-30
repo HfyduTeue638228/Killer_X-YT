@@ -61,6 +61,9 @@ class MainActivity : AppCompatActivity(), ExtensionBridge.Listener {
     private lateinit var subtitleOverlayContainer: LinearLayout
     private lateinit var tvOrigSub: TextView
     private lateinit var tvSinhalaSub: TextView
+    private lateinit var voiceOverlayPill: LinearLayout
+    private lateinit var tvVoiceStatus: TextView
+    private lateinit var voiceManager: VoiceCommandManager
 
     private lateinit var geckoRuntime: GeckoRuntime
     private lateinit var geckoSession: GeckoSession
@@ -80,6 +83,8 @@ class MainActivity : AppCompatActivity(), ExtensionBridge.Listener {
     private var subPosition = "bottom"
     private var subColorHex = "#FFFFFF"
     private var lastSelectedSleepMins = 30
+    private var heyKillerEnabled = false
+    private var pendingVoiceActionAfterPerm: String? = null
 
     // Sleep Timer state (screen-off accurate via elapsedRealtime!)
     private var sleepEndElapsedMs = 0L
@@ -180,6 +185,24 @@ class MainActivity : AppCompatActivity(), ExtensionBridge.Listener {
         subtitleOverlayContainer = findViewById(R.id.subtitleOverlayContainer)
         tvOrigSub = findViewById(R.id.tvOrigSub)
         tvSinhalaSub = findViewById(R.id.tvSinhalaSub)
+        voiceOverlayPill = findViewById(R.id.voiceOverlayPill)
+        tvVoiceStatus = findViewById(R.id.tvVoiceStatus)
+
+        voiceManager = VoiceCommandManager(this, object : VoiceCommandManager.Callback {
+            override fun onVoiceUiState(visible: Boolean, text: String) {
+                mainHandler.post {
+                    if (visible) {
+                        tvVoiceStatus.text = text
+                        voiceOverlayPill.visibility = View.VISIBLE
+                    } else {
+                        voiceOverlayPill.visibility = View.GONE
+                    }
+                }
+            }
+            override fun onVoiceCommand(cmd: String, label: String) {
+                handleMediaCommand(cmd)
+            }
+        })
 
         // Android 15 / HyperOS safe insets (status bar + nav bar + keyboard IME)
         ViewCompat.setOnApplyWindowInsetsListener(appContainer) { view, insets ->
@@ -267,6 +290,7 @@ class MainActivity : AppCompatActivity(), ExtensionBridge.Listener {
             put("adShield", adShield)
             put("bgPlayEnabled", bgPlayEnabled)
             put("sleepRemainingMin", getSleepRemainingMinutes())
+            put("heyKillerEnabled", heyKillerEnabled)
         }
     }
 
@@ -300,6 +324,7 @@ class MainActivity : AppCompatActivity(), ExtensionBridge.Listener {
                     "openSettings" -> mainHandler.post { showSettingsDialog() }
                     "openSleepTimer" -> mainHandler.post { showSleepTimerDialog() }
                     "enterPip" -> mainHandler.post { enterPipModeNow() }
+                    "voiceCommand" -> mainHandler.post { startVoiceCommandWithPermission() }
                 }
             }
         }
@@ -705,6 +730,69 @@ class MainActivity : AppCompatActivity(), ExtensionBridge.Listener {
         }
     }
 
+
+    private fun hasAudioPermission(): Boolean {
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun startVoiceCommandWithPermission() {
+        if (!voiceManager.isAvailable()) {
+            Toast.makeText(this, "Voice recognition not available on this device", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (hasAudioPermission()) {
+            voiceManager.triggerManualCommand()
+        } else {
+            pendingVoiceActionAfterPerm = "manual"
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 2002)
+        }
+    }
+
+    private fun applyHeyKillerState() {
+        if (heyKillerEnabled) {
+            if (!voiceManager.isAvailable()) {
+                heyKillerEnabled = false
+                saveSettings()
+                Toast.makeText(this, "Voice recognition not available on this device", Toast.LENGTH_SHORT).show()
+                return
+            }
+            if (hasAudioPermission()) {
+                voiceManager.setHandsFreeEnabled(true)
+            } else {
+                pendingVoiceActionAfterPerm = "handsfree"
+                ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 2002)
+            }
+        } else {
+            voiceManager.setHandsFreeEnabled(false)
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 2002) {
+            val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+            val action = pendingVoiceActionAfterPerm
+            pendingVoiceActionAfterPerm = null
+            if (granted) {
+                if (action == "handsfree") {
+                    voiceManager.setHandsFreeEnabled(true)
+                    Toast.makeText(this, "🎤 'Hey Killer' Hands-Free ON!", Toast.LENGTH_SHORT).show()
+                } else if (action == "manual") {
+                    voiceManager.triggerManualCommand()
+                }
+            } else {
+                heyKillerEnabled = false
+                saveSettings()
+                ExtensionBridge.pushConfigAndResync()
+                Toast.makeText(this, "Microphone permission required for Hey Killer", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     private fun loadSettings() {
         bgPlayEnabled = prefs.getBoolean("bgPlayEnabled", true)
         autoPipEnabled = prefs.getBoolean("autoPipEnabled", true)
@@ -716,6 +804,7 @@ class MainActivity : AppCompatActivity(), ExtensionBridge.Listener {
         subPosition = prefs.getString("subPosition", "bottom") ?: "bottom"
         subColorHex = prefs.getString("subColorHex", "#FFFFFF") ?: "#FFFFFF"
         lastSelectedSleepMins = prefs.getInt("lastSelectedSleepMins", 30)
+        heyKillerEnabled = prefs.getBoolean("heyKillerEnabled", false)
     }
 
     private fun saveSettings() {
@@ -730,6 +819,7 @@ class MainActivity : AppCompatActivity(), ExtensionBridge.Listener {
             .putString("subPosition", subPosition)
             .putString("subColorHex", subColorHex)
             .putInt("lastSelectedSleepMins", lastSelectedSleepMins)
+            .putBoolean("heyKillerEnabled", heyKillerEnabled)
             .apply()
     }
 
@@ -892,6 +982,7 @@ class MainActivity : AppCompatActivity(), ExtensionBridge.Listener {
 
     override fun onPause() {
         super.onPause()
+        voiceManager.onHostPause()
         val sleepActive = sleepEndElapsedMs > SystemClock.elapsedRealtime()
         if (bgPlayEnabled || sleepActive || isInPip || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode)) {
             geckoSession.setActive(true)
@@ -902,12 +993,14 @@ class MainActivity : AppCompatActivity(), ExtensionBridge.Listener {
 
     override fun onResume() {
         super.onResume()
+        if (heyKillerEnabled && hasAudioPermission()) voiceManager.onHostResume()
         geckoSession.setActive(true)
         ExtensionBridge.pushConfigAndResync()
         AppUpdater.resumePendingInstallIfPermitted(this)
     }
 
     override fun onDestroy() {
+        voiceManager.stopAll()
         mainHandler.removeCallbacks(sleepUiTicker)
         ExtensionBridge.detach(this)
         try {
@@ -986,6 +1079,7 @@ class MainActivity : AppCompatActivity(), ExtensionBridge.Listener {
     private fun showSettingsDialog() {
         val view = layoutInflater.inflate(R.layout.dialog_settings, null)
 
+        val cbHeyKiller = view.findViewById<CheckBox>(R.id.cbHeyKiller)
         val cbBgPlay = view.findViewById<CheckBox>(R.id.cbBgPlay)
         val cbAutoPip = view.findViewById<CheckBox>(R.id.cbAutoPip)
         val cbEnabled = view.findViewById<CheckBox>(R.id.cbEnabled)
@@ -1009,6 +1103,7 @@ class MainActivity : AppCompatActivity(), ExtensionBridge.Listener {
         val btnCheckUpdate = view.findViewById<Button>(R.id.btnCheckUpdate)
         val tvDebugStatus = view.findViewById<TextView>(R.id.tvDebugStatus)
 
+        cbHeyKiller.isChecked = heyKillerEnabled
         cbBgPlay.isChecked = bgPlayEnabled
         cbAutoPip.isChecked = autoPipEnabled
         cbEnabled.isChecked = ccEnabled
@@ -1054,6 +1149,7 @@ class MainActivity : AppCompatActivity(), ExtensionBridge.Listener {
         val dialog = AlertDialog.Builder(this)
             .setView(view)
             .setPositiveButton("Save") { _, _ ->
+                heyKillerEnabled = cbHeyKiller.isChecked
                 bgPlayEnabled = cbBgPlay.isChecked
                 autoPipEnabled = cbAutoPip.isChecked
                 ccEnabled = cbEnabled.isChecked
@@ -1069,6 +1165,7 @@ class MainActivity : AppCompatActivity(), ExtensionBridge.Listener {
 
                 saveSettings()
                 applySubtitleStyle()
+                applyHeyKillerState()
                 ExtensionBridge.pushConfigAndResync()
 
                 if (!ccEnabled) hideNativeSubtitle()

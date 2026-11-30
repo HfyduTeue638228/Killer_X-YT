@@ -11,8 +11,8 @@ android {
         applicationId = "com.killerx.yt"
         minSdk = 24
         targetSdk = 35
-        versionCode = 14
-        versionName = "2.8.3"
+        versionCode = 17
+        versionName = "2.9"
 
         ndk {
             abiFilters += listOf("arm64-v8a")

@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Killer X YT Built-In Engine",
-  "version": "2.8",
+  "version": "2.9",
   "description": "Brave-Grade Zero-Delay AdBlocker + Live Sinhala CC + Background Play + PiP + Sleep Timer for Killer X YT.",
   "browser_specific_settings": {
     "gecko": {

@@ -1,4 +1,5 @@
-Killer X YT v2.8 Update:
-- NEW Brave-Grade Zero-Delay YouTube AdBlock Engine!
-- Strips adPlacements, playerAds & adSlots directly from YouTube player JSON (Network StreamFilter + In-Page Scriptlet) so ads NEVER load or buffer before your video starts!
-- Blocks mid-roll ad_break requests, Home/Search/Shorts sponsored ads & anti-adblock popups cleanly
+Killer X YT v2.9 Update:
+- NEW: "Hey Killer" Hands-Free Voice Assistant (Google Assistant style!)
+  Say "Hey Killer" to wake up, then say: Play, Pause, Next, Previous, Loop, Loop Off, Home, Mute, or Unmute
+- NEW: Top Header Mic button for instant 1-tap voice commands
+- Keeps Brave-Grade AdBlocker, Sinhala CC, Home Logo Tap, Sleep Timer & Background Play

@@ -56,9 +56,9 @@ object AppUpdater {
                 @Suppress("DEPRECATION")
                 context.packageManager.getPackageInfo(context.packageName, 0)
             }
-            info.versionName ?: "2.8"
+            info.versionName ?: "2.9"
         } catch (_: Exception) {
-            "2.8"
+            "2.9"
         }
     }
 

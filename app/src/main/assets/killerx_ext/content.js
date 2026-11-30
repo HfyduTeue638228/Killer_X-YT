@@ -26,7 +26,8 @@
     dualSub: false,
     adShield: true,
     bgPlayEnabled: true,
-    sleepRemainingMin: 0
+    sleepRemainingMin: 0,
+    heyKillerEnabled: false
   };
 
   let bgPort = null;
@@ -289,6 +290,11 @@
       color: #aaaaaa !important;
       padding: 0 9px !important;
     }
+    .kx-hdr-btn.kx-mic-on {
+      background: rgba(74, 222, 128, 0.22) !important;
+      border: 1px solid #4ade80 !important;
+      color: #4ade80 !important;
+    }
     .kx-hdr-btn.kx-sleep-on {
       background: rgba(229, 9, 20, 0.28) !important;
       border: 1px solid #ff3b30 !important;
@@ -389,6 +395,7 @@
   const PATH_MOON = "M12.1 22c-5.5 0-10-4.5-10-10 0-4.2 2.6-7.8 6.4-9.3.5-.2 1.1.3.9.9-.5 1.1-.8 2.3-.8 3.6 0 4.6 3.7 8.3 8.3 8.3 1.3 0 2.5-.3 3.6-.8.6-.2 1.1.4.9.9-1.5 3.8-5.1 6.4-9.3 6.4z";
   const PATH_PIP = "M19 7h-8v6h8V7zm2-4H3c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H3V5h18v14z";
   const PATH_PLAY = "M8 5v14l11-7z";
+  const PATH_MIC = "M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.49 6-3.31 6-6.72h-1.7z";
 
   function ensureYouTubeDarkMode() {
     try {
@@ -534,6 +541,20 @@
   function createControlButtons(prefix) {
     const frag = document.createDocumentFragment();
 
+    // 0. Voice Command / "Hey Killer" Mic Button
+    const btnMic = document.createElement("button");
+    btnMic.id = prefix + "-mic";
+    btnMic.type = "button";
+    btnMic.className = "kx-hdr-btn";
+    btnMic.title = "Hey Killer Voice Command";
+    btnMic.appendChild(makeSvgIcon(PATH_MIC));
+    btnMic.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      postBg({ type: "uiAction", action: "voiceCommand" });
+    }, true);
+    frag.appendChild(btnMic);
+
     // 1. Sleep Timer Button (🌙 + live remaining min when active)
     const btnSleep = document.createElement("button");
     btnSleep.id = prefix + "-sleep";
@@ -589,6 +610,11 @@
       const sleepMin = Number(config.sleepRemainingMin) || 0;
 
       ["kx-hdr", "kx-fb"].forEach((prefix) => {
+        const btnMic = document.getElementById(prefix + "-mic");
+        if (btnMic) {
+          btnMic.className = "kx-hdr-btn" + (config.heyKillerEnabled ? " kx-mic-on" : "");
+        }
+
         const btnCc = document.getElementById(prefix + "-cc");
         if (btnCc) {
           btnCc.className = "kx-hdr-btn " + (isCcOn ? "kx-cc-on" : "kx-cc-off");
@@ -907,6 +933,16 @@
         if (prevBtn) prevBtn.click();
         else history.back();
       }
+    } else if (cmd === "loop_on") {
+      if (v) v.loop = true;
+    } else if (cmd === "loop_off") {
+      if (v) v.loop = false;
+    } else if (cmd === "home") {
+      goToYouTubeHome();
+    } else if (cmd === "mute") {
+      if (v) v.muted = true;
+    } else if (cmd === "unmute") {
+      if (v) v.muted = false;
     }
     setTimeout(reportMediaState, 120);
   }

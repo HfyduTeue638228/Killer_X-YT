@@ -4,7 +4,8 @@ let config = {
   dualSub: false,
   adShield: true,
   bgPlayEnabled: true,
-  sleepRemainingMin: 0
+  sleepRemainingMin: 0,
+  heyKillerEnabled: false
 };
 
 let nativePort = null;
@@ -24,6 +25,7 @@ function applyConfig(msg) {
   if (typeof msg.adShield === "boolean") config.adShield = msg.adShield;
   if (typeof msg.bgPlayEnabled === "boolean") config.bgPlayEnabled = msg.bgPlayEnabled;
   if (typeof msg.sleepRemainingMin === "number") config.sleepRemainingMin = msg.sleepRemainingMin;
+  if (typeof msg.heyKillerEnabled === "boolean") config.heyKillerEnabled = msg.heyKillerEnabled;
   broadcastToContent({ type: "config", config });
 }
 

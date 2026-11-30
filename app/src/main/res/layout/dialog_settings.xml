@@ -14,10 +14,18 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:paddingBottom="10dp"
-            android:text="Killer X YT v2.8"
+            android:text="Killer X YT v2.9"
             android:textColor="@color/killer_red_glow"
             android:textSize="17sp"
             android:textStyle="bold" />
+
+        <CheckBox
+            android:id="@+id/cbHeyKiller"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:buttonTint="@color/killer_red"
+            android:text="🎤 &quot;Hey Killer&quot; Hands-Free Voice Assistant"
+            android:textColor="@color/accent_gold" />
 
         <!-- Playback & Account Features -->
         <CheckBox
